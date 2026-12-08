@@ -1,6 +1,6 @@
 # Verity
 
-Change-aware AI governance workspace for engineering teams. This repository contains the first runnable Forge Custom UI shell and a separate Java 21 Spring Boot service starter. It is an initialization milestone, not the full product.
+Change-aware AI governance workspace for engineering teams. This repository contains a runnable Forge Custom UI, a first user-entered Model registry workflow, and a separate Java 21 Spring Boot service starter. It is an early development milestone, not the full product.
 
 ## Structure
 
@@ -9,10 +9,10 @@ verity/
 ├── backend/                  # Independent Java 21 / Spring Boot service
 ├── docs/                     # Architecture and current limitations
 ├── examples/                 # Fixture policy; no sample records
-├── src/                      # Forge resolver/functions boundary
+├── src/                      # Forge resolver/functions and registry service
 ├── static/verity/            # React + TypeScript Forge Custom UI
 ├── manifest.yml              # Forge app modules and frontend resource
-└── package.json              # Root scripts and Forge resolver dependency
+└── package.json              # Root scripts and Forge backend dependencies
 ```
 
 ## Prerequisites
@@ -30,7 +30,7 @@ npm --prefix static/verity install
 npm run dev
 ```
 
-Open `http://127.0.0.1:3000`. This is a local UI preview with empty states only. It does not read Jira or Confluence.
+Open `http://127.0.0.1:3000`. This is a local UI preview. The Model registry requires the Forge-hosted app to invoke its resolver and storage; the local preview does not read Jira or Confluence.
 
 Build the Custom UI bundle with `npm run build`. The output is `static/verity/build`, matching `manifest.yml`.
 
@@ -58,4 +58,4 @@ npm run build
 
 ## Data integrity and current limits
 
-No models, findings, risks, reviews, actions, users, or activity are seeded. Missing values are shown as unavailable; they must not be interpreted as zero risk. Jira/Confluence retrieval, model storage, and risk analysis are not implemented yet. See [architecture](docs/architecture.md), [limitations](docs/limitations.md), and [fixture policy](examples/README.md).
+No models, findings, risks, reviews, actions, users, or activity are seeded. Model records can be entered by a workspace user and are stored per Forge app installation; they are not independently verified. Missing values are shown as unavailable; they must not be interpreted as zero risk. Jira/Confluence retrieval, impact analysis, and risk scoring are not implemented yet. See [architecture](docs/architecture.md), [limitations](docs/limitations.md), and [fixture policy](examples/README.md).

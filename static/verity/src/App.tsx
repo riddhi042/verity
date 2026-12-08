@@ -1,13 +1,10 @@
 import { useState } from 'react';
+import ModelRegistryPage from './ModelRegistryPage';
 
 const sections = ['Overview', 'Model registry', 'Impact analysis', 'Evidence & actions'] as const;
 type Section = (typeof sections)[number];
 
-const emptyCopy: Record<Exclude<Section, 'Overview'>, { title: string; detail: string }> = {
-  'Model registry': {
-    title: 'No model records',
-    detail: 'No models have been registered or imported. Model storage is not connected yet.',
-  },
+const emptyCopy: Record<'Impact analysis' | 'Evidence & actions', { title: string; detail: string }> = {
   'Impact analysis': {
     title: 'No analyses available',
     detail: 'Analysis needs model records, governance evidence, and the risk engine. None are connected yet.',
@@ -45,7 +42,7 @@ function App() {
           <section className="page-heading">
             <div><div className="eyebrow">{date} <span className="eyebrow-divider">·</span> GOVERNANCE WORKSPACE</div>
               <h1>{section === 'Overview' ? 'AI governance at a glance' : section}</h1>
-              <p>{section === 'Overview' ? 'Connect real model records and evidence to begin.' : 'This section will show verified workspace data when configured.'}</p>
+              <p>{section === 'Overview' ? 'Connect real model records and evidence to begin.' : section === 'Model registry' ? 'Register and maintain a factual inventory of AI models used by this workspace.' : 'This section will show verified workspace data when configured.'}</p>
             </div>
           </section>
           {section === 'Overview' ? (
@@ -67,6 +64,8 @@ function App() {
               </section>
               <section className="panel note-panel"><div className="insight-label">DATA STATUS</div><h2>Unknown values stay unknown</h2><p>Verity will only display findings derived from connected source records. Missing data is not evidence that a model is safe, fair, or compliant.</p></section>
             </>
+          ) : section === 'Model registry' ? (
+            <ModelRegistryPage />
           ) : (
             <section className="panel section-empty"><EmptyState title={emptyCopy[section].title}>{emptyCopy[section].detail}</EmptyState></section>
           )}
