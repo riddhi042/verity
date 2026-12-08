@@ -6,11 +6,13 @@ const PAGE_SIZE = 50;
 const DEPLOYMENT_STAGES = new Set(['Unspecified', 'Development', 'Staging', 'Production', 'Retired']);
 
 function cleanText(value, field, maxLength, required = false) {
-  if (typeof value !== 'string') return required ? `${field} is required.` : '';
+  if (typeof value !== 'string') {
+    return { value: '', error: required ? `${field} is required.` : undefined };
+  }
   const text = value.trim();
-  if (required && !text) return `${field} is required.`;
-  if (text.length > maxLength) return `${field} must be ${maxLength} characters or fewer.`;
-  return text;
+  if (required && !text) return { value: '', error: `${field} is required.` };
+  if (text.length > maxLength) return { value: '', error: `${field} must be ${maxLength} characters or fewer.` };
+  return { value: text };
 }
 
 export async function listModels(cursor) {
@@ -37,7 +39,7 @@ export async function createModel(payload) {
   const version = cleanText(payload.version, 'Version', 80, true);
   const purpose = cleanText(payload.purpose, 'Business purpose', 500, true);
   const owner = cleanText(payload.owner, 'Owner or team', 120);
-  const validationError = name || provider || version || purpose || owner;
+  const validationError = [name, provider, version, purpose, owner].find((field) => field.error)?.error;
   if (validationError) return { error: validationError };
 
   const deploymentStage = DEPLOYMENT_STAGES.has(payload.deploymentStage)
@@ -45,11 +47,11 @@ export async function createModel(payload) {
     : 'Unspecified';
   const model = {
     id: randomUUID(),
-    name,
-    provider,
-    version,
-    purpose,
-    owner,
+    name: name.value,
+    provider: provider.value,
+    version: version.value,
+    purpose: purpose.value,
+    owner: owner.value,
     deploymentStage,
     createdAt: new Date().toISOString(),
   };
