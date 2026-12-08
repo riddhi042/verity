@@ -1,0 +1,27 @@
+# Node / Vite
+node_modules/
+**/node_modules/
+static/verity/build/
+dist/
+*.log
+npm-debug.log*
+*.tsbuildinfo
+static/verity/vite.config.js
+static/verity/vite.config.d.ts
+
+# Forge local state
+.forge/
+.m2/
+backend/maven-settings.local.xml
+
+# Java / Maven
+backend/target/
+*.class
+*.jar
+*.war
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,21 @@
+modules:
+  global:fullPage:
+    - key: verity-dashboard
+      resource: main
+      resolver:
+        function: resolver
+      routePrefix: verity
+  function:
+    - key: resolver
+      handler: index.handler
+resources:
+  - key: main
+    path: static/verity/build
+    tunnel:
+      port: 3000
+app:
+  runtime:
+    name: nodejs24.x
+    memoryMB: 256
+    architecture: arm64
+  id: ari:cloud:ecosystem::app/1c6789b0-633d-4126-98e9-6445e845d1cf

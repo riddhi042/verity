@@ -1,0 +1,14 @@
+{
+  "name": "verity-forge-app",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Verity risk governance dashboard for Atlassian Forge",
+  "scripts": {
+    "build": "npm --prefix static/verity run build",
+    "dev": "npm --prefix static/verity run start",
+    "lint:forge": "forge lint"
+  },
+  "dependencies": {
+    "@forge/resolver": "2.0.2"
+  }
+}
