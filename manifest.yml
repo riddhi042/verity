@@ -5,6 +5,7 @@ modules:
       resolver:
         function: resolver
       routePrefix: verity
+      title: Verity
   function:
     - key: resolver
       handler: index.handler
