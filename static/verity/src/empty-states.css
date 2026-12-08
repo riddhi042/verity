@@ -1,0 +1,20 @@
+.source-status{display:inline-flex;align-items:center;gap:7px;padding:7px 10px;border-radius:20px;background:#f3f4f8;color:#687286;font-size:10px}
+.source-status i,.connection-indicator{width:7px;height:7px;border-radius:50%;background:#d5a057;display:inline-block}
+.sidebar-bottom{margin-top:auto;padding:16px 10px 5px;border-top:1px solid #28344a;color:#95a0b3;font-size:10px;display:flex;align-items:center;gap:8px}
+.connection-notice{margin-bottom:18px;padding:12px 14px;display:flex;align-items:center;gap:9px;background:#f1f0ff;border:1px solid #e3e0ff;border-radius:7px;color:#625c86;font-size:10px;line-height:1.6}
+.connection-notice b{color:#4b447c}
+.notice-icon{width:17px;height:17px;display:grid;place-items:center;flex:none;border-radius:50%;background:#e1ddff;color:#6c60d1;font-size:11px;font-weight:700}
+.metric-card{min-height:116px}
+.metric-value.unavailable{color:#a1a7b4}
+.metric-foot{line-height:1.5}
+.empty-state{min-height:175px;padding:24px 16px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.empty-icon{width:36px;height:36px;margin-bottom:12px;display:grid;place-items:center;border-radius:11px;background:#f2f0ff;color:#776bd6;font-size:19px}
+.empty-state h3{margin:0;color:#343d51;font:700 12px Manrope,'Segoe UI',sans-serif}
+.empty-state p{max-width:340px;margin:7px 0 0;color:#8991a1;font-size:10px;line-height:1.65}
+.section-empty{min-height:390px;display:flex;flex-direction:column;justify-content:center}
+.section-empty .empty-state{min-height:240px}
+.section-eyebrow{align-self:center;color:#9299a9;font-size:9px;font-weight:700;letter-spacing:.9px}
+.note-panel{margin-top:15px;padding:18px 21px;display:grid;grid-template-columns:1fr;gap:7px;background:linear-gradient(120deg,#fff 0%,#faf9ff 100%)}
+.note-panel h2{margin:0;color:#252d40;font:700 13px Manrope,'Segoe UI',sans-serif}
+.note-panel p{max-width:760px;margin:0;color:#858da0;font-size:10px;line-height:1.7}
+@media(max-width:1100px){.section-empty{min-height:320px}.empty-state{min-height:145px}}

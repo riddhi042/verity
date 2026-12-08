@@ -8,7 +8,7 @@ Change-aware AI governance workspace for engineering teams. This repository cont
 verity/
 ├── backend/                  # Independent Java 21 / Spring Boot service
 ├── docs/                     # Architecture and current limitations
-├── examples/                 # Synthetic demo scenario
+├── examples/                 # Fixture policy; no sample records
 ├── src/                      # Forge resolver/functions boundary
 ├── static/verity/            # React + TypeScript Forge Custom UI
 ├── manifest.yml              # Forge app modules and frontend resource
@@ -30,7 +30,7 @@ npm --prefix static/verity install
 npm run dev
 ```
 
-Open `http://127.0.0.1:3000`. This is a local UI preview using sample data. Forge bridge functionality must be tested inside an Atlassian product with a Forge tunnel; direct local preview does not authenticate to Jira or Confluence.
+Open `http://127.0.0.1:3000`. This is a local UI preview with empty states only. It does not read Jira or Confluence.
 
 Build the Custom UI bundle with `npm run build`. The output is `static/verity/build`, matching `manifest.yml`.
 
@@ -49,8 +49,13 @@ If Java 21 and Maven are already on your `PATH`, you can instead run `mvn spring
 
 ## Forge workflow
 
-After signing in with Forge CLI, `forge lint` validates the manifest. Deploying and installing require an Atlassian developer site and are intentionally not part of local initialization.
+The development environment is deployed and installed on an Atlassian demo site. After changing the UI, rebuild and redeploy from this directory:
 
-## Demo data and product limits
+```powershell
+npm run build
+& (Join-Path $toolRoot 'forge-cli\forge.cmd') deploy -e development
+```
 
-The initial interface contains fictional sample models, metrics, and actions. They are placeholders for a later evidence-backed workflow, not live findings or safety/compliance certifications. See [architecture](docs/architecture.md), [limitations](docs/limitations.md), and [demo scenario](examples/demo_scenario.md).
+## Data integrity and current limits
+
+No models, findings, risks, reviews, actions, users, or activity are seeded. Missing values are shown as unavailable; they must not be interpreted as zero risk. Jira/Confluence retrieval, model storage, and risk analysis are not implemented yet. See [architecture](docs/architecture.md), [limitations](docs/limitations.md), and [fixture policy](examples/README.md).

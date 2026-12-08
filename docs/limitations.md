@@ -1,8 +1,8 @@
 # Current limitations
 
-- Dashboard counts, models, actions, activity, and dates are illustrative synthetic demo data.
-- The dashboard does not claim that a model is safe, fair, or compliant.
-- No Jira or Confluence data is retrieved and no Forge permissions have been granted in the manifest.
-- No deterministic risk checks, AI reasoning, persistence, or Jira task creation are implemented.
-- The Spring Boot service is a separate starter with a health endpoint only; it is not deployed or connected to Forge.
-- The Forge full-page module is a preview capability. Confirm its current status and suitability before relying on it for a production release.
+- No model records, findings, scores, reviews, actions, or activity are seeded in the app or repository.
+- The dashboard's unavailable values mean that no calculation or source data exists; they do not mean zero risk.
+- The Forge app is installed in Jira, but it does not request Jira or Confluence scopes and does not retrieve their content.
+- Model registration, evidence storage, deterministic risk checks, AI reasoning, and Jira remediation are not implemented.
+- The Spring Boot service is separate, with only a health endpoint. It is not deployed or connected to Forge.
+- The Forge full-page module is a Preview capability. Confirm its current status and suitability before production use.

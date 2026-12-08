@@ -8,7 +8,7 @@
 
 Spring Boot does not execute inside Forge. The Forge function layer will be the trusted integration boundary: it retrieves only authorized Atlassian evidence and, when the backend is introduced, sends a minimized, validated request to an authenticated service endpoint. Browser code must never contain Atlassian credentials or backend secrets. A production connection will need an explicit hosting target, service authentication, egress configuration, and data-retention decisions.
 
-The initial dashboard is a UI shell populated with clearly marked synthetic examples. It does not call Jira, Confluence, the Forge resolver, or the Spring service. No Forge scopes are requested yet.
+The initial dashboard is a UI shell with empty states only. It does not call Jira, Confluence, the Forge resolver, or the Spring service. No Forge scopes are requested yet, and no workspace content is read.
 
 ## Dependency direction
 
