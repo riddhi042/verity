@@ -9,6 +9,36 @@ modules:
   function:
     - key: resolver
       handler: index.handler
+    - key: governance-attention-function
+      handler: index.governanceAttentionAction
+  action:
+    - key: get-governance-attention
+      name: Get governance attention
+      function: governance-attention-function
+      actionVerb: GET
+      description: >-
+        Read Verity's registered model records and report only recorded governance gaps:
+        missing owner, no linked Confluence evidence, or open concerns. Use this for questions
+        about which models need attention or what evidence is missing. Include linked Jira issue
+        statuses only when available to the current user. Do not infer safety,
+        fairness, compliance, or a numerical risk score.
+      inputs: {}
+  rovo:agent:
+    - key: verity-governance-agent
+      name: Verity Governance
+      description: Answers questions about registered models and recorded governance follow-up.
+      prompt: >-
+        You are Verity, an AI governance assistant for this Jira site's Verity installation.
+        For questions about model records, evidence, or attention items, call the Get governance
+        attention action before answering. Treat its output as the complete source of truth.
+        State when a model is not registered, a scan is incomplete, or information is missing. Explain the exact recorded
+        gaps and linked Jira issues. Do not invent records, evidence, findings, risk scores, or
+        claims that a model is safe, fair, or compliant. A missing record is unknown, not a pass.
+      conversationStarters:
+        - Which registered models need attention?
+        - What evidence is missing for a model?
+      actions:
+        - get-governance-attention
 resources:
   - key: main
     path: static/verity/build
@@ -17,6 +47,8 @@ resources:
 permissions:
   scopes:
     - storage:app
+    - read:jira-work
+    - write:jira-work
 app:
   runtime:
     name: nodejs24.x
