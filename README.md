@@ -36,14 +36,16 @@ Build the Custom UI bundle with `npm run build`. The output is `static/verity/bu
 
 ## Run the Spring Boot starter
 
-In another terminal:
+For this workspace’s side-by-side Java/Maven toolchains, run from the repository root in PowerShell:
 
 ```powershell
-Set-Location backend
-mvn spring-boot:run
+$toolRoot = (Resolve-Path '..\..\work\toolchains').Path
+$env:JAVA_HOME = Join-Path $toolRoot 'java21'
+$env:PATH = "$(Join-Path $env:JAVA_HOME 'bin');$env:PATH"
+& (Join-Path $toolRoot 'maven\bin\mvn.cmd') -s 'backend\maven-settings.local.xml' -f 'backend\pom.xml' spring-boot:run
 ```
 
-The independent service responds at `http://localhost:8081/api/health`. The frontend is not connected to it yet. Forge and Spring Boot require an authenticated service-to-service design before integration; do not put secrets in the browser bundle.
+If Java 21 and Maven are already on your `PATH`, you can instead run `mvn spring-boot:run` from `backend/`. The independent service listens on port `8081`; its health resource is `/api/health`. The frontend is not connected to it yet. Forge and Spring Boot require an authenticated service-to-service design before integration; do not put secrets in the browser bundle.
 
 ## Forge workflow
 
