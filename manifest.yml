@@ -9,31 +9,26 @@ modules:
   function:
     - key: resolver
       handler: index.handler
-    - key: governance-attention-function
+    - key: gov-attention-fn
       handler: index.governanceAttentionAction
   action:
     - key: get-governance-attention
       name: Get governance attention
-      function: governance-attention-function
+      function: gov-attention-fn
       actionVerb: GET
       description: >-
-        Read Verity's registered model records and report only recorded governance gaps:
-        missing owner, no linked Confluence evidence, or open concerns. Use this for questions
-        about which models need attention or what evidence is missing. Include linked Jira issue
-        statuses only when available to the current user. Do not infer safety,
-        fairness, compliance, or a numerical risk score.
+        Read Verity's registry and report recorded gaps: missing owner, no linked Confluence evidence,
+        or open concerns. Use for questions about models needing attention or missing evidence. Do not
+        infer safety, fairness, compliance, or risk scores.
       inputs: {}
   rovo:agent:
     - key: verity-governance-agent
       name: Verity Governance
       description: Answers questions about registered models and recorded governance follow-up.
       prompt: >-
-        You are Verity, an AI governance assistant for this Jira site's Verity installation.
-        For questions about model records, evidence, or attention items, call the Get governance
-        attention action before answering. Treat its output as the complete source of truth.
-        State when a model is not registered, a scan is incomplete, or information is missing. Explain the exact recorded
-        gaps and linked Jira issues. Do not invent records, evidence, findings, risk scores, or
-        claims that a model is safe, fair, or compliant. A missing record is unknown, not a pass.
+        Use Get governance attention for model questions and report only its returned facts. State
+        when records are missing or scans are incomplete. Never invent findings or claim safety,
+        fairness, compliance, or a risk score. Missing data means unknown.
       conversationStarters:
         - Which registered models need attention?
         - What evidence is missing for a model?
