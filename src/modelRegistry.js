@@ -3,6 +3,7 @@ import { kvs, WhereConditions } from '@forge/kvs';
 
 const MODEL_KEY_PREFIX = 'model:';
 const PAGE_SIZE = 50;
+const MAX_MODELS = 100;
 const DEPLOYMENT_STAGES = new Set(['Unspecified', 'Development', 'Staging', 'Production', 'Retired']);
 
 function cleanText(value, field, maxLength, required = false) {
@@ -41,6 +42,14 @@ export async function createModel(payload) {
   const owner = cleanText(payload.owner, 'Owner or team', 120);
   const validationError = [name, provider, version, purpose, owner].find((field) => field.error)?.error;
   if (validationError) return { error: validationError };
+
+  const existing = await kvs.query()
+    .where('key', WhereConditions.beginsWith(MODEL_KEY_PREFIX))
+    .limit(MAX_MODELS)
+    .getMany();
+  if (existing.results.length >= MAX_MODELS) {
+    return { error: `The registry holds up to ${MAX_MODELS} models.` };
+  }
 
   const deploymentStage = DEPLOYMENT_STAGES.has(payload.deploymentStage)
     ? payload.deploymentStage

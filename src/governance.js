@@ -2,20 +2,28 @@ import { randomUUID } from 'node:crypto';
 import api, { route } from '@forge/api';
 import { kvs, WhereConditions } from '@forge/kvs';
 
+const MODEL_PREFIX = 'model:';
 const EVIDENCE_PREFIX = 'evidence:';
 const CONCERN_PREFIX = 'concern:';
 const PAGE_SIZE = 50;
 const SUMMARY_MODEL_LIMIT = 100;
+const MAX_EVIDENCE_PER_MODEL = 25;
+const MAX_CONCERNS_PER_MODEL = 50;
+const JIRA_LOOKUP_LIMIT = 25;
+const ISSUE_KEY_PATTERN = /^[A-Z][A-Z0-9_]+-\d+$/;
 
-function cleanText(value, field, maxLength, required = false) {
-  if (typeof value !== 'string') return required ? `${field} is required.` : '';
-  const cleaned = value.trim();
-  if (required && !cleaned) return `${field} is required.`;
-  if (cleaned.length > maxLength) return `${field} must be ${maxLength} characters or fewer.`;
-  return cleaned;
+// Returns { value, error }. A non-empty `error` means the input is invalid.
+function readText(value, field, maxLength, required = false) {
+  if (typeof value !== 'string') {
+    return { value: '', error: required ? `${field} is required.` : undefined };
+  }
+  const text = value.trim();
+  if (required && !text) return { value: '', error: `${field} is required.` };
+  if (text.length > maxLength) return { value: '', error: `${field} must be ${maxLength} characters or fewer.` };
+  return { value: text };
 }
 
-function isModelId(value) {
+function isRecordId(value) {
   return typeof value === 'string' && /^[0-9a-f-]{36}$/i.test(value);
 }
 
@@ -33,11 +41,13 @@ async function listByPrefix(prefix, limit = 500) {
 }
 
 async function requireModel(modelId) {
-  if (!isModelId(modelId)) throw new Error('Select a valid registered model.');
-  const model = await kvs.get(`model:${modelId}`);
+  if (!isRecordId(modelId)) throw new Error('Select a valid registered model.');
+  const model = await kvs.get(`${MODEL_PREFIX}${modelId}`);
   if (!model) throw new Error('That model record was not found. Refresh the registry and try again.');
   return model;
 }
+
+/* ---------------------------------- Evidence ---------------------------------- */
 
 export async function listModelEvidence(modelId) {
   await requireModel(modelId);
@@ -47,26 +57,41 @@ export async function listModelEvidence(modelId) {
 
 export async function addModelEvidence(payload) {
   const model = await requireModel(payload?.modelId);
-  const title = cleanText(payload?.title, 'Page title', 160, true);
-  const urlText = cleanText(payload?.url, 'Confluence page URL', 2048, true);
-  const error = title || urlText;
-  if (error) return { error };
+  const title = readText(payload?.title, 'Page title', 160, true);
+  const urlText = readText(payload?.url, 'Confluence page URL', 2048, true);
+  const inputError = title.error || urlText.error;
+  if (inputError) return { error: inputError };
 
   let parsedUrl;
   try {
-    parsedUrl = new URL(urlText);
+    parsedUrl = new URL(urlText.value);
   } catch {
     return { error: 'Enter a valid Confluence page URL.' };
   }
-  if (parsedUrl.protocol !== 'https:' || !parsedUrl.pathname.includes('/wiki/')) {
-    return { error: 'Use an HTTPS link to a Confluence page (its path should include /wiki/).' };
+  const isConfluenceCloudPage =
+    parsedUrl.protocol === 'https:' &&
+    parsedUrl.hostname.endsWith('.atlassian.net') &&
+    parsedUrl.pathname.startsWith('/wiki/') &&
+    !parsedUrl.username &&
+    !parsedUrl.password;
+  if (!isConfluenceCloudPage) {
+    return { error: 'Use an HTTPS link to a Confluence Cloud page, like https://your-site.atlassian.net/wiki/...' };
+  }
+
+  const normalizedUrl = parsedUrl.toString();
+  const existing = (await listByPrefix(`${EVIDENCE_PREFIX}${model.id}:`, MAX_EVIDENCE_PER_MODEL + 1)).values;
+  if (existing.length >= MAX_EVIDENCE_PER_MODEL) {
+    return { error: `A model can have up to ${MAX_EVIDENCE_PER_MODEL} evidence links. Remove one first.` };
+  }
+  if (existing.some((item) => item.url === normalizedUrl)) {
+    return { error: 'That page is already linked to this model.' };
   }
 
   const evidence = {
     id: randomUUID(),
     modelId: model.id,
-    title,
-    url: parsedUrl.toString(),
+    title: title.value,
+    url: normalizedUrl,
     createdAt: new Date().toISOString(),
   };
   await kvs.set(`${EVIDENCE_PREFIX}${model.id}:${evidence.id}`, evidence);
@@ -75,14 +100,59 @@ export async function addModelEvidence(payload) {
 
 export async function removeModelEvidence(payload) {
   const model = await requireModel(payload?.modelId);
-  const evidenceId = cleanText(payload?.evidenceId, 'Evidence record', 36, true);
-  if (!/^[0-9a-f-]{36}$/i.test(evidenceId)) return { error: 'Select a valid evidence link.' };
-  const key = `${EVIDENCE_PREFIX}${model.id}:${evidenceId}`;
+  if (!isRecordId(payload?.evidenceId)) return { error: 'Select a valid evidence link.' };
+  const key = `${EVIDENCE_PREFIX}${model.id}:${payload.evidenceId}`;
   const existing = await kvs.get(key);
   if (!existing) return { error: 'That evidence link was not found. Refresh and try again.' };
   await kvs.delete(key);
   return { removed: true };
 }
+
+/* ------------------------------ Jira issue status ------------------------------ */
+
+// Reads the live status of linked Jira issues under the current user's access.
+async function fetchJiraIssueStates(issueKeys, accountId) {
+  const keys = [...new Set(issueKeys.filter((key) => typeof key === 'string' && ISSUE_KEY_PATTERN.test(key)))];
+  const lookup = keys.slice(0, JIRA_LOOKUP_LIMIT);
+  const client = accountId ? api.asUser(accountId) : api.asUser();
+  const entries = await Promise.all(lookup.map(async (issueKey) => {
+    try {
+      const response = await client.requestJira(route`/rest/api/3/issue/${issueKey}?fields=summary%2Cstatus`);
+      if (!response.ok) {
+        return [issueKey, { available: false, note: `Jira returned HTTP ${response.status}.` }];
+      }
+      const issue = await response.json();
+      const status = issue.fields?.status;
+      return [issueKey, {
+        available: true,
+        summary: issue.fields?.summary || null,
+        status: status?.name || null,
+        statusCategory: status?.statusCategory?.key || null,
+      }];
+    } catch {
+      return [issueKey, { available: false, note: 'Jira did not return issue details.' }];
+    }
+  }));
+  return { states: new Map(entries), omitted: keys.length > lookup.length };
+}
+
+// A concern is open unless it was resolved in Verity or its Jira issue is in a "done" status category.
+function withJiraState(concern, states) {
+  const jira = concern.issueKey ? states.get(concern.issueKey) : undefined;
+  let status = concern.status;
+  if (status === 'open' && jira?.available && jira.statusCategory === 'done') status = 'resolved-in-jira';
+  return {
+    ...concern,
+    verityStatus: concern.status,
+    status,
+    jiraStatus: jira?.available ? jira.status : null,
+    jiraStatusCategory: jira?.available ? jira.statusCategory : null,
+    jiraSummary: jira?.available ? jira.summary : null,
+    jiraStatusNote: jira && !jira.available ? jira.note : null,
+  };
+}
+
+/* ---------------------------------- Concerns ---------------------------------- */
 
 function toAdf(text) {
   return {
@@ -97,17 +167,24 @@ function toAdf(text) {
 
 export async function createModelConcern(payload) {
   const model = await requireModel(payload?.modelId);
-  const projectKey = cleanText(payload?.projectKey, 'Jira project key', 10, true).toUpperCase();
-  const title = cleanText(payload?.title, 'Concern title', 180, true);
-  const details = cleanText(payload?.details, 'Concern details', 2000, true);
-  const validationError = projectKey || title || details;
-  if (validationError) return { error: validationError };
+  const projectKeyInput = readText(payload?.projectKey, 'Jira project key', 10, true);
+  const title = readText(payload?.title, 'Concern title', 180, true);
+  const details = readText(payload?.details, 'Concern details', 2000, true);
+  const inputError = projectKeyInput.error || title.error || details.error;
+  if (inputError) return { error: inputError };
+
+  const projectKey = projectKeyInput.value.toUpperCase();
   if (!/^[A-Z][A-Z0-9_]{1,9}$/.test(projectKey)) return { error: 'Enter a valid Jira project key, such as DEMO.' };
+
+  const existing = (await listByPrefix(`${CONCERN_PREFIX}${model.id}:`, MAX_CONCERNS_PER_MODEL + 1)).values;
+  if (existing.length >= MAX_CONCERNS_PER_MODEL) {
+    return { error: `A model can have up to ${MAX_CONCERNS_PER_MODEL} concerns.` };
+  }
 
   const description = [
     `Model: ${model.name} (provider ${model.provider}, version ${model.version})`,
     `Business purpose: ${model.purpose}`,
-    `Concern: ${details}`,
+    `Concern: ${details.value}`,
     'Created by Verity from a user-submitted governance concern. Verity does not independently verify the concern.',
   ].join('\n');
 
@@ -118,7 +195,7 @@ export async function createModelConcern(payload) {
       fields: {
         project: { key: projectKey },
         issuetype: { name: 'Task' },
-        summary: `[Verity] ${title}`,
+        summary: `[Verity] ${title.value}`,
         description: toAdf(description),
         labels: ['verity-governance', `verity-model-${model.id}`],
       },
@@ -139,8 +216,8 @@ export async function createModelConcern(payload) {
   const concern = {
     id: randomUUID(),
     modelId: model.id,
-    title,
-    details,
+    title: title.value,
+    details: details.value,
     status: 'open',
     issueKey: issue.key,
     issueUrl: typeof issue.self === 'string' ? `${new URL(issue.self).origin}/browse/${encodeURIComponent(issue.key)}` : '',
@@ -156,15 +233,20 @@ export async function createModelConcern(payload) {
 
 export async function listModelConcerns(modelId) {
   await requireModel(modelId);
-  return (await listByPrefix(`${CONCERN_PREFIX}${modelId}:`)).values
+  const concerns = (await listByPrefix(`${CONCERN_PREFIX}${modelId}:`)).values
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  try {
+    const { states } = await fetchJiraIssueStates(concerns.map((concern) => concern.issueKey));
+    return concerns.map((concern) => withJiraState(concern, states));
+  } catch {
+    return concerns;
+  }
 }
 
 export async function resolveModelConcern(payload) {
   const model = await requireModel(payload?.modelId);
-  const concernId = cleanText(payload?.concernId, 'Concern record', 36, true);
-  if (!/^[0-9a-f-]{36}$/i.test(concernId)) return { error: 'Select a valid concern.' };
-  const key = `${CONCERN_PREFIX}${model.id}:${concernId}`;
+  if (!isRecordId(payload?.concernId)) return { error: 'Select a valid concern.' };
+  const key = `${CONCERN_PREFIX}${model.id}:${payload.concernId}`;
   const concern = await kvs.get(key);
   if (!concern) return { error: 'That concern was not found. Refresh and try again.' };
   const resolved = { ...concern, status: 'resolved-in-verity', resolvedAt: new Date().toISOString() };
@@ -172,9 +254,11 @@ export async function resolveModelConcern(payload) {
   return { concern: resolved };
 }
 
-export async function getGovernanceAttention() {
+/* ------------------------------ Governance summary ------------------------------ */
+
+export async function getGovernanceAttention(options = {}) {
   const [modelPage, evidencePage, concernPage] = await Promise.all([
-    listByPrefix('model:', SUMMARY_MODEL_LIMIT + 1),
+    listByPrefix(MODEL_PREFIX, SUMMARY_MODEL_LIMIT + 1),
     listByPrefix(EVIDENCE_PREFIX, 1000),
     listByPrefix(CONCERN_PREFIX, 1000),
   ]);
@@ -182,6 +266,22 @@ export async function getGovernanceAttention() {
   const allEvidence = evidencePage.values;
   const allConcerns = concernPage.values;
   const modelLimitExceeded = models.length > SUMMARY_MODEL_LIMIT;
+
+  // Look up open concerns first so the most important issues are always checked.
+  const orderedConcerns = [
+    ...allConcerns.filter((concern) => concern.status === 'open'),
+    ...allConcerns.filter((concern) => concern.status !== 'open'),
+  ];
+  let jiraStates = new Map();
+  let jiraLookupOmitted = false;
+  try {
+    const lookup = await fetchJiraIssueStates(orderedConcerns.map((concern) => concern.issueKey), options.accountId);
+    jiraStates = lookup.states;
+    jiraLookupOmitted = lookup.omitted;
+  } catch {
+    jiraLookupOmitted = true;
+  }
+
   const evidenceByModel = new Map();
   const concernsByModel = new Map();
   for (const evidence of allEvidence) {
@@ -191,7 +291,7 @@ export async function getGovernanceAttention() {
   }
   for (const concern of allConcerns) {
     const values = concernsByModel.get(concern.modelId) || [];
-    values.push(concern);
+    values.push(withJiraState(concern, jiraStates));
     concernsByModel.set(concern.modelId, values);
   }
 
@@ -211,9 +311,12 @@ export async function getGovernanceAttention() {
       provider: model.provider,
       version: model.version,
       owner: model.owner || null,
+      isSample: Boolean(model.isSample),
       evidence: evidence.map(({ title, url }) => ({ title, url })),
-      concerns: concerns.map(({ title, issueKey, issueUrl, status }) => ({ title, issueKey, issueUrl, status })),
-      openConcerns: openConcerns.map(({ title, issueKey, issueUrl }) => ({ title, issueKey, issueUrl })),
+      concerns: concerns.map(({ title, issueKey, issueUrl, status, verityStatus, jiraStatus, jiraSummary, jiraStatusNote }) => (
+        { title, issueKey, issueUrl, status, verityStatus, jiraStatus, jiraSummary, jiraStatusNote }
+      )),
+      openConcerns: openConcerns.map(({ title, issueKey, issueUrl, jiraStatus }) => ({ title, issueKey, issueUrl, jiraStatus })),
       attentionReasons: gaps,
     };
   });
@@ -225,46 +328,119 @@ export async function getGovernanceAttention() {
     modelsOmitted: modelLimitExceeded || modelPage.truncated,
     evidenceRecordsOmitted: evidencePage.truncated,
     concernRecordsOmitted: concernPage.truncated,
+    jiraStatusLookupIncomplete: jiraLookupOmitted,
     scanCompleteness: {
       models: !modelPage.truncated,
       evidenceLinks: !evidencePage.truncated,
       concerns: !concernPage.truncated,
+      jiraStatuses: !jiraLookupOmitted,
     },
     ruleDefinitions: [
       'Owner gap: no owner/team is entered on the model record.',
       'Evidence gap: no Confluence page link has been attached in Verity.',
-      'Open concern: a concern created in Verity remains unresolved in Verity; this does not sync Jira issue status.',
+      'Open concern: a concern raised in Verity whose linked Jira issue is not in a done status. Resolving it in Verity also closes it here. If Jira status cannot be read, the Verity status is used.',
     ],
     disclaimer: 'These are record completeness checks only. They are not a safety, fairness, legal compliance, or numerical risk assessment. Missing data is unknown, not a pass.',
   };
 }
 
 export async function getRovoGovernanceAttention(context) {
-  const summary = await getGovernanceAttention();
-  const storedIssueRefs = summary.models.flatMap((model) => model.concerns
+  const summary = await getGovernanceAttention({ accountId: context?.principal?.accountId });
+  const linkedJiraIssues = summary.models.flatMap((model) => model.concerns
     .filter((concern) => concern.issueKey)
-    .map((concern) => ({ ...concern, modelName: model.name })));
-  const issueByKey = new Map(storedIssueRefs.map((concern) => [concern.issueKey, concern]));
-  const allIssueKeys = [...issueByKey.keys()];
-  const issueKeys = allIssueKeys.slice(0, 25);
-  const jiraIssues = await Promise.all(issueKeys.map(async (issueKey) => {
-    const concern = issueByKey.get(issueKey);
-    try {
-      const response = await api.asUser(context?.principal?.accountId).requestJira(
-        route`/rest/api/3/issue/${issueKey}?fields=summary%2Cstatus`,
-      );
-      if (!response.ok) return { issueKey, modelName: concern.modelName, concernTitle: concern.title, verityStatus: concern.status, status: 'Unavailable to this user', statusDetails: `Jira returned HTTP ${response.status}.` };
-      const issue = await response.json();
-      return { issueKey, modelName: concern.modelName, concernTitle: concern.title, verityStatus: concern.status, summary: issue.fields?.summary || null, status: issue.fields?.status?.name || 'Status unavailable' };
-    } catch {
-      return { issueKey, modelName: concern.modelName, concernTitle: concern.title, verityStatus: concern.status, status: 'Unavailable to this user', statusDetails: 'Jira did not return issue details.' };
-    }
-  }));
+    .map((concern) => ({
+      issueKey: concern.issueKey,
+      modelName: model.name,
+      concernTitle: concern.title,
+      verityStatus: concern.verityStatus,
+      effectiveStatus: concern.status,
+      summary: concern.jiraSummary,
+      status: concern.jiraStatus || 'Unavailable to this user',
+      statusDetails: concern.jiraStatusNote || undefined,
+    })));
 
   return {
     ...summary,
-    linkedJiraIssues: jiraIssues,
-    jiraIssuesOmitted: allIssueKeys.length > jiraIssues.length,
+    linkedJiraIssues,
+    jiraIssuesOmitted: summary.jiraStatusLookupIncomplete,
     disclaimer: `${summary.disclaimer} Jira issue details are requested with the current user's access; inaccessible issues are marked unavailable.`,
   };
+}
+
+/* ------------------------------- Sample workspace ------------------------------- */
+
+const SAMPLE_MODELS = [
+  {
+    name: '[Sample] Support chatbot',
+    provider: 'Example Provider',
+    version: 'v2.1',
+    purpose: 'Answers customer questions in the help center (sample record).',
+    owner: 'Customer Support',
+    deploymentStage: 'Production',
+  },
+  {
+    name: '[Sample] Resume screening model',
+    provider: 'Example Provider',
+    version: 'v1.0',
+    purpose: 'Ranks job applicants for recruiters (sample record).',
+    owner: '',
+    deploymentStage: 'Staging',
+  },
+  {
+    name: '[Sample] Document summarizer',
+    provider: 'Example Provider',
+    version: 'v3.2',
+    purpose: 'Summarizes internal documents (sample record).',
+    owner: 'Knowledge Team',
+    deploymentStage: 'Development',
+    evidence: {
+      title: 'Sample model card (placeholder link)',
+      url: 'https://sample.atlassian.net/wiki/spaces/SAMPLE/pages/1/Sample-model-card',
+    },
+  },
+];
+
+export async function loadSampleWorkspace() {
+  const existing = (await listByPrefix(MODEL_PREFIX, SUMMARY_MODEL_LIMIT + 1)).values;
+  if (existing.some((model) => model.isSample)) {
+    return { error: 'Sample records are already loaded. Clear them first to reload.' };
+  }
+  if (existing.length + SAMPLE_MODELS.length > SUMMARY_MODEL_LIMIT) {
+    return { error: 'There is not enough room in the registry for the sample records.' };
+  }
+  const now = Date.now();
+  for (const [index, sample] of SAMPLE_MODELS.entries()) {
+    const { evidence, ...fields } = sample;
+    const model = {
+      id: randomUUID(),
+      ...fields,
+      isSample: true,
+      createdAt: new Date(now + index).toISOString(),
+    };
+    await kvs.set(`${MODEL_PREFIX}${model.id}`, model);
+    if (evidence) {
+      const record = {
+        id: randomUUID(),
+        modelId: model.id,
+        title: evidence.title,
+        url: evidence.url,
+        isSample: true,
+        createdAt: new Date(now + index).toISOString(),
+      };
+      await kvs.set(`${EVIDENCE_PREFIX}${model.id}:${record.id}`, record);
+    }
+  }
+  return { created: SAMPLE_MODELS.length };
+}
+
+export async function clearSampleWorkspace() {
+  const samples = (await listByPrefix(MODEL_PREFIX, SUMMARY_MODEL_LIMIT + 1)).values.filter((model) => model.isSample);
+  for (const model of samples) {
+    const evidence = (await listByPrefix(`${EVIDENCE_PREFIX}${model.id}:`)).values;
+    for (const item of evidence) await kvs.delete(`${EVIDENCE_PREFIX}${model.id}:${item.id}`);
+    const concerns = (await listByPrefix(`${CONCERN_PREFIX}${model.id}:`)).values;
+    for (const item of concerns) await kvs.delete(`${CONCERN_PREFIX}${model.id}:${item.id}`);
+    await kvs.delete(`${MODEL_PREFIX}${model.id}`);
+  }
+  return { removed: samples.length };
 }

@@ -1,46 +1,96 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import HomePage from './HomePage';
 import ModelRegistryPage from './ModelRegistryPage';
 import { EvidenceActionsPage, ImpactAnalysisPage, OverviewPage } from './GovernancePages';
 
-const sections = ['Overview', 'Model registry', 'Impact analysis', 'Evidence & actions'] as const;
+const sections = ['Home', 'Overview', 'Model registry', 'Impact analysis', 'Evidence & actions'] as const;
 type Section = (typeof sections)[number];
 
+const tabLabels: Record<Section, string> = {
+  Home: 'Home',
+  Overview: 'Dashboard',
+  'Model registry': 'Registry',
+  'Impact analysis': 'Impact',
+  'Evidence & actions': 'Evidence',
+};
+
+const pageHeadings: Record<Exclude<Section, 'Home'>, { title: string; text: string }> = {
+  Overview: {
+    title: 'AI governance at a glance',
+    text: 'Review model records and known governance follow-up.',
+  },
+  'Model registry': {
+    title: 'Model registry',
+    text: 'Register and maintain a factual inventory of the AI models used by this workspace.',
+  },
+  'Impact analysis': {
+    title: 'Impact analysis',
+    text: 'See transparent record-completeness checks for registered models.',
+  },
+  'Evidence & actions': {
+    title: 'Evidence and actions',
+    text: 'Attach Confluence evidence links and track Jira concerns.',
+  },
+};
+
 function App() {
-  const [section, setSection] = useState<Section>('Overview');
-  const date = new Intl.DateTimeFormat('en-US', {
-    weekday: 'long', month: 'long', day: 'numeric', year: 'numeric',
-  }).format(new Date()).toUpperCase();
+  const [section, setSection] = useState<Section>('Home');
+
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+  }, [section]);
 
   return (
-    <div className="app-shell">
-      <aside className="sidebar">
-        <div className="brand-lockup"><span className="brand-mark">v</span><span>verity<span className="brand-dot">.</span></span></div>
-        <div className="workspace-switch"><span className="workspace-icon">V</span><span><b>Verity workspace</b><small>AI governance</small></span></div>
-        <div className="nav-label">WORKSPACE</div>
-        <nav aria-label="Main navigation">
+    <div className="site">
+      <header className="site-header">
+        <button className="logo" onClick={() => setSection('Home')} aria-label="Verity home">
+          <span className="logo-mark">v</span>
+          <span className="logo-word">verity</span>
+        </button>
+        <nav className="nav-pill" aria-label="Main navigation">
           {sections.map((item) => (
-            <button key={item} className={'nav-item ' + (section === item ? 'active' : '')} onClick={() => setSection(item)} aria-current={section === item ? 'page' : undefined}>
-              <span className="nav-icon" aria-hidden="true">{item === 'Overview' ? '◫' : item === 'Model registry' ? '▤' : item === 'Impact analysis' ? '⌁' : '▧'}</span>{item}
+            <button
+              key={item}
+              className={'nav-tab ' + (section === item ? 'active' : '')}
+              onClick={() => setSection(item)}
+              aria-current={section === item ? 'page' : undefined}
+            >
+              {tabLabels[item]}
             </button>
           ))}
         </nav>
-        <div className="sidebar-bottom"><span className="connection-indicator" />Record checks use entered data</div>
-      </aside>
-      <main className="main-content">
-        <header className="topbar"><div className="breadcrumbs">Workspace <span>/</span> <b>{section}</b></div><span className="source-status"><i /> Verity records</span></header>
-        <div className="page-wrap">
-          <section className="page-heading">
-            <div><div className="eyebrow">{date} <span className="eyebrow-divider">·</span> GOVERNANCE WORKSPACE</div>
-              <h1>{section === 'Overview' ? 'AI governance at a glance' : section}</h1>
-              <p>{section === 'Overview' ? 'Review model records and known governance follow-up.' : section === 'Model registry' ? 'Register and maintain a factual inventory of AI models used by this workspace.' : section === 'Impact analysis' ? 'See transparent record-completeness checks for registered models.' : 'Attach Confluence evidence links and track Jira concerns.'}</p>
-            </div>
-          </section>
-          {section === 'Overview' ? <OverviewPage onNavigate={setSection} /> : section === 'Model registry' ? (
-            <ModelRegistryPage />
-          ) : section === 'Impact analysis' ? <ImpactAnalysisPage /> : <EvidenceActionsPage />}
-          <footer>Verity reports entered records and linked follow-up; it does not certify model safety or compliance.</footer>
+        <div className="header-end">
+          <button className="btn btn-light btn-sm" onClick={() => setSection('Model registry')}>
+            Add a model
+          </button>
         </div>
+      </header>
+
+      <main className="site-main">
+        {section === 'Home' ? (
+          <HomePage onNavigate={setSection} />
+        ) : (
+          <div className="page-body">
+            <section className="inner-head">
+              <h1>{pageHeadings[section].title}</h1>
+              <p>{pageHeadings[section].text}</p>
+            </section>
+            {section === 'Overview' ? (
+              <OverviewPage onNavigate={setSection} />
+            ) : section === 'Model registry' ? (
+              <ModelRegistryPage />
+            ) : section === 'Impact analysis' ? (
+              <ImpactAnalysisPage />
+            ) : (
+              <EvidenceActionsPage />
+            )}
+          </div>
+        )}
       </main>
+
+      <footer className="site-footer">
+        Verity reports entered records and linked follow-up. It does not certify model safety or compliance.
+      </footer>
     </div>
   );
 }
