@@ -159,8 +159,5 @@ forge deploy -e production
 - [x] Forge lint checks passed.
 - [x] Production deployment completed.
 
-## Codegeist 2026
-
-Verity explores how Atlassian's ecosystem can support more transparent and accountable AI governance by bringing model records, evidence, governance attention, and follow-up workflows together.
 
 **Verity — Make AI governance visible.**
