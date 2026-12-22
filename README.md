@@ -1,128 +1,143 @@
-# Verity — AI Governance Registry
+# Verity — AI Governance, Evidence & Accountability
 
-**Know every AI model your team relies on. Build with context. Ship with confidence.**
+**Verity** is an AI governance app built on Atlassian Forge for Jira, with a Rovo agent that helps teams understand the governance status of their registered AI models.
 
-Verity is an AI governance registry built on Atlassian Forge. It helps teams maintain an inventory of AI models, document their business purpose and ownership, connect supporting evidence, and turn governance follow-ups into actionable Jira work.
+It brings model information, supporting evidence, and recorded governance concerns into one place, helping teams identify missing information and follow up on governance gaps.
 
 ## The Problem
 
-Organizations increasingly rely on AI models across different teams and workflows. However, information about these models can become fragmented.
+As organisations adopt AI systems, keeping track of model ownership, documentation, supporting evidence, and outstanding governance concerns becomes increasingly important.
 
-Teams may struggle to answer basic governance questions:
+This information can be scattered across teams and documentation, making it difficult to understand what has been recorded and what still needs attention.
 
-- Which AI models are being used?
-- Who owns each model?
-- What is each model being used for?
-- Is supporting documentation available?
-- Which governance concerns still need attention?
+## The Solution
 
-Without a central record, keeping track of AI adoption and governance follow-ups becomes difficult.
+Verity combines an AI model registry, governance checks, Jira workflows, and a Rovo agent to make governance information easier to access and act upon.
 
-## Our Solution
+![Verity Home](docs/01-home.webp.gng)
 
-Verity brings AI model information and governance follow-up into the Atlassian ecosystem.
+## Core Capabilities
 
-It provides a centralized interface for recording AI models, connecting evidence, viewing governance information, and creating actionable Jira work.
+### Model Registry
 
-## Features
+Maintain a central record of AI models, including their names, providers, versions, purposes, owners, and deployment stages.
 
-### 1. AI Model Registry
+![Model Registry](docs/04-registry.webp.gng)
 
-Maintain a structured inventory of AI models, including:
+### Governance Dashboard
 
-- Model name
-- Provider and version
-- Business purpose
-- Owner or responsible team
-- Deployment information
+Get an overview of registered models and their recorded governance status, including outstanding concerns and areas requiring attention.
 
-### 2. Evidence Management
+![Governance Dashboard](docs/03-dashboard.webp.gng)
 
-Connect supporting documentation and Confluence pages to model records, making governance evidence easier to locate and review.
+### Governance Attention Checks
 
-### 3. Governance Visibility
+Identify recorded governance gaps, including:
+- Missing model owners.
+- Missing linked Confluence evidence.
+- Open governance concerns.
 
-The application includes dashboard, registry, impact, and evidence sections to help teams navigate recorded model information and identify areas requiring attention.
+![Governance Features](docs/02-features.webp.gng)
 
-Verity focuses on documented information and record completeness rather than claiming to independently certify model safety or regulatory compliance.
+### Evidence & Actions
 
-### 4. Jira Integration
+Connect supporting Confluence documentation to model records and use Jira workflows to track governance follow-up.
 
-Verity connects governance follow-up with Jira, allowing teams to turn identified concerns into trackable work.
+![Evidence and Actions](docs/06-evidence.webp.gng)
 
-### 5. Rovo AI Agent
+### Governance Impact
 
-Verity includes a Rovo agent inside the Atlassian environment.
+Make governance information and identified gaps easier for teams to understand and act upon.
 
-The agent can help users ask questions about governance records and understand how to manage evidence associated with registered models.
+![Governance Impact](docs/05-impact.webp.gng)
 
-It is designed to work with recorded information rather than inventing governance findings.
+### Rovo Governance Agent
 
-## Screenshots
+The Verity Governance Rovo agent allows users to ask questions about registered models and governance attention.
 
-### Verity Home
+It uses information returned by Verity and is instructed to report only available facts, disclose missing or incomplete records, and never invent findings.
 
-![Verity Home](docs/screenshots/verity-home.png)
+## How It Works
 
-The main application interface provides navigation to the dashboard, model registry, impact, and evidence sections.
+1. Register AI models and their relevant information.
+2. Connect supporting Confluence evidence.
+3. Run governance attention checks.
+4. Identify recorded gaps and follow up through Jira.
+5. Ask the Rovo agent questions about the available governance information.
 
-### AI Model Registry
+## Built With
 
-![Model Registry](docs/screenshots/model-registry.png)
+- **Atlassian Forge** — app platform and deployment.
+- **Jira** — governance workflows and follow-up.
+- **Rovo** — conversational governance agent.
+- **Confluence** — supporting evidence and documentation.
+- **JavaScript** — application and resolver implementation.
 
-The registry displays recorded model information, including provider, version, business purpose, owner, and deployment status.
+## Scope & Limitations
 
-### Rovo Agent in Jira
+Verity is a governance visibility and accountability tool. It identifies gaps in recorded governance information.
 
-![Rovo Agent](docs/screenshots/rovo-jira-agent.png)
+It does not independently audit AI models or certify that a model is safe, fair, ethical, compliant, or free from risk. Missing information is treated as unknown rather than proof that a governance activity has not occurred.
 
-The Rovo agent provides a conversational interface for governance-related questions within Jira.
+Verity does not generate safety, fairness, compliance, or risk scores.
 
-## Technology Stack
+## Running the Project
 
-- **Atlassian Forge** — Application platform
-- **Jira** — Governance task management and workflow integration
-- **Rovo** — Conversational AI agent
-- **JavaScript / Node.js** — Application development runtime
-- **Forge Resolver** — Backend application logic
-- **Forge Storage** — Application data storage, where configured
+### Prerequisites
 
-## Architecture
+- Node.js 22.x or 24.x.
+- An Atlassian account with a Jira development site.
+- Atlassian Forge CLI.
 
-Verity is implemented as an Atlassian Forge application.
+### Setup
 
-Its main components include:
+Clone the repository:
 
-1. A Forge full-page module that hosts the Verity interface.
-2. Backend resolver functionality for application operations.
-3. A Rovo agent with a governance-attention action.
-4. Jira integration for governance follow-up.
+```bash
+git clone https://github.com/riddhi042/verity.git
+cd verity
+```
 
-## Installation and Deployment
-
-The application is deployed using the Atlassian Forge CLI.
-
-Prerequisites:
-- Node.js 22.x or 24.x
-- npm
-- Atlassian developer account
-- Forge CLI
-
-Deployment:
+Install dependencies:
 
 ```bash
 npm install
+```
+
+Log in to Forge:
+
+```bash
 forge login
-forge lint
+```
+
+Deploy:
+
+```bash
+forge deploy
+```
+
+Install on your Jira development site:
+
+```bash
+forge install
+```
+
+For production deployment:
+
+```bash
 forge deploy -e production
 ```
 
-For installation, use the distribution installation link provided through the Atlassian Developer Console.
+## Project Status
 
-## Project Goals
+- [x] Forge app configured and deployed.
+- [x] Governance attention action implemented.
+- [x] Rovo governance agent configured.
+- [x] Forge lint checks passed.
+- [x] Production deployment completed.
 
-Verity aims to make AI governance more visible, organized, and actionable.
+## Codegeist 2026
 
-Instead of treating governance as disconnected documentation, it brings model records, supporting evidence, and team follow-up into one workflow.
+Verity explores how Atlassian's ecosystem can support more transparent and accountable AI governance by bringing model records, evidence, governance attention, and follow-up workflows together.
 
-**Built for Atlassian Codegeist 2026.**
+**Verity — Make AI governance visible.**
