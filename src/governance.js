@@ -111,16 +111,33 @@ export async function removeModelEvidence(payload) {
 /* ------------------------------ Jira issue status ------------------------------ */
 
 // Reads the live status of linked Jira issues under the current user's access.
+// Rovo actions run in a different context from the web app, so try the plain user
+// context first and then the explicit account id.
+async function readIssueWithUserAccess(issueKey, accountId) {
+  const strategies = [['current user', () => api.asUser()]];
+  if (accountId) strategies.push(['account id', () => api.asUser(accountId)]);
+  let note = 'Jira did not return issue details.';
+  for (const [label, getClient] of strategies) {
+    try {
+      const response = await getClient().requestJira(route`/rest/api/3/issue/${issueKey}?fields=summary%2Cstatus`);
+      if (response.ok) return { response };
+      note = `Jira returned HTTP ${response.status} (${label}).`;
+    } catch (error) {
+      const message = error instanceof Error ? error.message.slice(0, 160) : 'unknown error';
+      console.error(`Jira status lookup failed (${label}):`, message);
+      note = `Jira lookup failed (${label}).`;
+    }
+  }
+  return { note };
+}
+
 async function fetchJiraIssueStates(issueKeys, accountId) {
   const keys = [...new Set(issueKeys.filter((key) => typeof key === 'string' && ISSUE_KEY_PATTERN.test(key)))];
   const lookup = keys.slice(0, JIRA_LOOKUP_LIMIT);
-  const client = accountId ? api.asUser(accountId) : api.asUser();
   const entries = await Promise.all(lookup.map(async (issueKey) => {
+    const { response, note } = await readIssueWithUserAccess(issueKey, accountId);
+    if (!response) return [issueKey, { available: false, note }];
     try {
-      const response = await client.requestJira(route`/rest/api/3/issue/${issueKey}?fields=summary%2Cstatus`);
-      if (!response.ok) {
-        return [issueKey, { available: false, note: `Jira returned HTTP ${response.status}.` }];
-      }
       const issue = await response.json();
       const status = issue.fields?.status;
       return [issueKey, {
@@ -130,7 +147,7 @@ async function fetchJiraIssueStates(issueKeys, accountId) {
         statusCategory: status?.statusCategory?.key || null,
       }];
     } catch {
-      return [issueKey, { available: false, note: 'Jira did not return issue details.' }];
+      return [issueKey, { available: false, note: 'Jira returned an unreadable response.' }];
     }
   }));
   return { states: new Map(entries), omitted: keys.length > lookup.length };
@@ -345,7 +362,7 @@ export async function getGovernanceAttention(options = {}) {
 }
 
 export async function getRovoGovernanceAttention(context) {
-  const summary = await getGovernanceAttention({ accountId: context?.principal?.accountId });
+  const summary = await getGovernanceAttention({ accountId: context?.principal?.accountId || context?.accountId });
   const linkedJiraIssues = summary.models.flatMap((model) => model.concerns
     .filter((concern) => concern.issueKey)
     .map((concern) => ({
