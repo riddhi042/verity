@@ -65,6 +65,8 @@ The agent is designed to:
 - Surface recorded governance concerns.
 - Avoid inventing findings or making unsupported compliance claims.
 
+![Rovo Governance Agent](docs/screenshots/07-rovo_agent.webp.png)
+
 ## How It Works
 
 1. **Register:** Add AI model information to the Verity registry.
